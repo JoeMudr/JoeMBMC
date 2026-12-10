@@ -194,8 +194,8 @@ void mAmpsec_calc(){
   float tmpTime = 0;
   int32_t tmpmampsecond = 0;
   tmpTime = nowTime - lastTime;
-  if((nowTime - lastTime) < 0){tmpTime = 4294967295 - lastTime + nowTime;} // Catch millis() overflow [ToTest]
-  tmpmampsecond = ((currentact+currentlast)/2 * tmpTime / 1000);
+  //if((nowTime - lastTime) < 0){tmpTime = 4294967295 - lastTime + nowTime;} // Catch millis() overflow [ToTest]
+  tmpmampsecond = ((currentact + currentlast)/2 * tmpTime / 1000);
   mampsecondTimer += tmpmampsecond;
   currentlast = currentact;
   lastTime = millis();  
@@ -269,10 +269,14 @@ void loop(){
 
     // copy Ampseconds from Timer Funktion
     noInterrupts();
-    mampsecond += mampsecondTimer;
-    if(mampsecond > 0){mampsecond = 0;}
+    int64_t tmp = mampsecondTimer;
     mampsecondTimer = 0;
     interrupts();
+
+    mampsecond += tmp;
+    if(mampsecond > 0){mampsecond = 0;}
+    mampsecondTimer = 0;
+    
 
     if (!menu_load){ 
       // main debug output
@@ -996,6 +1000,7 @@ void SOC_update(){
   if (millis() > 10000 && bms.getAvgCellVolt() > 0){
     
     if(!SOCset || settings.voltsoc){      
+      //[ToDo] Problems on Reboot. How to reset?
       if(settings.SOC == 0) { // check if there was an SOC value in EEPROM
         activeSerial->println("SOC was 0");
         SOC_tmp = map(bms.getAvgCellVolt(), settings.socvolt[0], settings.socvolt[2], settings.socvolt[1], settings.socvolt[3]);
@@ -1343,7 +1348,7 @@ void ChargeCurrentLimit(uint16_t _tmp_chargecurrent){
   // replace "30" with settings in struct
   // Limit charge current increase to X above actual current. For Slow Inverters
   if (((bms.getHighCellVolt() > (settings.ChargeVSetpoint - settings.ChargeHys * 1.5))) && (chargecurrent > (currentact / 100) + 30)){
-    chargecurrent = currentact < 0 ? 30 : (currentact / 100) + 30;
+    chargecurrent = (currentact < 0) ? 30 : (currentact / 100) + 30;
   }
 
   /*
@@ -1518,8 +1523,6 @@ void Nextion_send(String var, String val){
 void can1_start(){
   can1.begin();
   can1.setBaudRate(settings.CAN1_Speed);
-  //NVIC_DISABLE_IRQ(IRQ_CAN1);
-  NVIC_SET_PRIORITY(IRQ_CAN1, 192);
 }
 
 void can2_start(){
@@ -1557,7 +1560,6 @@ void CAN_send(byte CAN_Nr, CAN_message_t MSG){
 }
 
 void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
-  //activeSerial->print("HIT");
   static uint32_t CAN_BMC_Std_send_Timer = 0;
   if(millis() - CAN_BMC_Std_send_Timer <= 1000){return;} // Timer 1s;
   if(!CAN_Nr){return;} // No CanNr. set.
@@ -1580,10 +1582,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = lowByte(uint16_t(round(float(settings.UnderVWarn)/100 * settings.Scells)));
   MSG.buf[7] = highByte(uint16_t(round(float(settings.UnderVWarn)/100 * settings.Scells)));
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
   delay(2);
   MSG.id  = 0x355;
@@ -1596,10 +1594,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = 0;
   MSG.buf[7] = 0;
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
   delay(2);
   MSG.id  = 0x356;
@@ -1612,10 +1606,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = 0;
   MSG.buf[7] = 0;
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
   //[ToDo] Pylontech Errors & Warnings / Protection
   //MSG.id = 0x359
@@ -1632,10 +1622,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = warning[2];
   MSG.buf[7] = warning[3];
   CAN_send(CAN_Nr, MSG);
-  /*  
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
   /*
   0x35C request Flag
   Byte 0: Bit7 - Charge Enable, Bit6 - Discharge Enable, Bit5 - Request force Charge, Bit4 - Request force Charge 2, Bit3 - Request full Charge
@@ -1652,10 +1638,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = bmcname[6];
   MSG.buf[7] = bmcname[7];
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
   delay(2);
   MSG.id  = 0x370;
@@ -1668,10 +1650,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = bmcmanu[6];
   MSG.buf[7] = bmcmanu[7];
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
 /* [ToDo] what for?
   if (balancecells == 1){
@@ -1706,10 +1684,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = 0x00;
   MSG.buf[7] = 0x00;
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
   delay(2);
   MSG.id  = 0x373; // non standard
@@ -1722,10 +1696,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = lowByte(uint16_t(bms.getHighTemperature() + 273.15));
   MSG.buf[7] = highByte(uint16_t(bms.getHighTemperature() + 273.15));
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
   delay(2);
   MSG.id  = 0x379; // non standard, installed capacity, Power in kW, [ToDo] add Status?
@@ -1738,10 +1708,6 @@ void CAN_BMC_Std_send(byte CAN_Nr){ //BMC standard CAN Messages
   MSG.buf[6] = 0x00;
   MSG.buf[7] = 0x00;
   CAN_send(CAN_Nr, MSG);
-  /*
-  if(CAN_Nr & 1){can1.write(MSG);}
-  if(CAN_Nr & 2){can2.write(MSG);}
-  */
 
   CAN_BMC_Std_send_Timer = millis();
 }
@@ -1763,10 +1729,7 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = SOC;
     MSG.buf[7] = SOH_calc();
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
+ 
     delay(2);
     MSG.id  = 0x4220 + settings.batteryID;
     if (storagemode){
@@ -1783,10 +1746,6 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = lowByte(discurrent + 30000);
     MSG.buf[7] = highByte(discurrent + 30000);
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
 
     delay(2);
     MSG.id  = 0x4230 + settings.batteryID;
@@ -1799,10 +1758,6 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = 0; // MIN Single Battery Cell Voltage Number [ToDo]
     MSG.buf[7] = 0; // MIN Single Battery Cell Voltage Number [ToDo]
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
 
     delay(2);
     MSG.id  = 0x4240 + settings.batteryID;
@@ -1815,10 +1770,6 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = 0; // MIN Single Battery Cell Temperature Number [ToDo]
     MSG.buf[7] = 0; // MIN Single Battery Cell VolTemperaturetage Number [ToDo]
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
 
     // Errors & Alarms [ToDo]
     delay(2);
@@ -1855,10 +1806,6 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = 0; // Protection same as Alarm? [ToDo]
     MSG.buf[7] = 0; // Protection same as Alarm? [ToDo]
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
 
     MSG.id  = 0x4260 + settings.batteryID; // Module Voltage MIN / MAX & Nr.
     MSG.id  = 0x4270 + settings.batteryID; // Module Temp. MIN / MAX & Nr.
@@ -1880,10 +1827,7 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = 0; // Software Version ??
     MSG.buf[7] = 0; // Software Version ??
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
+
     delay(2);
     MSG.id = 0x7320 + settings.batteryID;
     MSG.buf[0] = lowByte(bms.getNumModules());
@@ -1895,10 +1839,6 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = 0; // AH Number?
     MSG.buf[7] = 0; // AH NUmber?
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
 
     delay(2);
     MSG.id = 0x7330 + settings.batteryID;
@@ -1911,10 +1851,6 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = bmcname[6];
     MSG.buf[7] = bmcname[7];
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
 
     delay(2);
     MSG.id = 0x7340 + settings.batteryID;
@@ -1927,10 +1863,6 @@ void CAN_BMC_HV_send(byte CAN_Nr, CAN_message_t inMSG){ //BMC CAN HV Messages
     MSG.buf[6] = 0;
     MSG.buf[7] = 0;
     CAN_send(CAN_Nr, MSG);
-    /*
-    if(CAN_Nr & 1){can1.write(MSG);}
-    if(CAN_Nr & 2){can2.write(MSG);}
-    */
   }
 }
 
@@ -1956,10 +1888,6 @@ void CAN_Charger_Send(byte CAN_Nr){
       MSG.buf[7] = 0x00;
 
       CAN_send(CAN_Nr, MSG);
-      /*
-      if(CAN_Nr & 1){can1.write(MSG);}
-      if(CAN_Nr & 2){can2.write(MSG);}
-      */
       MSG.flags.extended = 0;
     break;
 
@@ -1975,10 +1903,6 @@ void CAN_Charger_Send(byte CAN_Nr){
       MSG.buf[6] = highByte(chargecurrent);
 
       CAN_send(CAN_Nr, MSG);
-      /*
-      if(CAN_Nr & 1){can1.write(MSG);}
-      if(CAN_Nr & 2){can2.write(MSG);}
-      */
     break;
 
     case Charger_BrusaNLG5:
@@ -1998,10 +1922,6 @@ void CAN_Charger_Send(byte CAN_Nr){
       MSG.buf[5] = highByte(chargecurrent);
       MSG.buf[6] = lowByte(chargecurrent);
       CAN_send(CAN_Nr, MSG);
-      /*
-      if(CAN_Nr & 1){can1.write(MSG);}
-      if(CAN_Nr & 2){can2.write(MSG);}
-      */
 
       delay(2);
 
@@ -2020,10 +1940,7 @@ void CAN_Charger_Send(byte CAN_Nr){
       MSG.buf[5] = highByte(chargecurrent);
       MSG.buf[6] = lowByte(chargecurrent);
       CAN_send(CAN_Nr, MSG);
-      /*
-      if(CAN_Nr & 1){can1.write(MSG);}
-      if(CAN_Nr & 2){can2.write(MSG);}
-      */
+
     break;
 
     case Charger_ChevyVolt:
@@ -2031,10 +1948,6 @@ void CAN_Charger_Send(byte CAN_Nr){
       MSG.len = 1;
       MSG.buf[0] = 0x02; //only HV charging , 0x03 hv and 12V charging
       CAN_send(CAN_Nr, MSG);
-      /*
-      if(CAN_Nr & 1){can1.write(MSG);}
-      if(CAN_Nr & 2){can2.write(MSG);}
-      */
 
       MSG.id  = 0x304;
       MSG.len = 4;
@@ -2049,10 +1962,6 @@ void CAN_Charger_Send(byte CAN_Nr){
         MSG.buf[3] = lowByte(400);
       }
       CAN_send(CAN_Nr, MSG);
-      /*
-      if(CAN_Nr & 1){can1.write(MSG);}
-      if(CAN_Nr & 2){can2.write(MSG);}
-      */
     break;
 
     case Charger_Coda:
@@ -2077,10 +1986,6 @@ void CAN_Charger_Send(byte CAN_Nr){
       }
       MSG.buf[7] = 0x01; //HV charging
       CAN_send(CAN_Nr, MSG);
-      /*
-      if(CAN_Nr & 1){can1.write(MSG);}
-      if(CAN_Nr & 2){can2.write(MSG);}
-      */
     break;
   }
 }

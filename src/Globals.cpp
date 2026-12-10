@@ -58,8 +58,8 @@ uint16_t Sen_AnalogueRawValue;
 int32_t currentact = 0; // mA
 int32_t currentlast = 0; // mA
 int32_t RawCur;
-int32_t mampsecond = 0; // Range 0 = full to settings.cap * -1 = empty
-volatile int32_t mampsecondTimer = 0;
+int64_t mampsecond = 0; // Range 0 = full to settings.cap * -1 = empty
+volatile int64_t mampsecondTimer = 0;
 byte Sen_Analogue_active_Nr = 1; // active analogue sensor: 1 = Sensor 1; 2 = Sensor 2
 int16_t TCAP = 0; //Temperature corrected Capacity in Ah including settings.Pstrings!
 int16_t TCAP_Wh = 0;

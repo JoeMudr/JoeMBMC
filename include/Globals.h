@@ -24,8 +24,8 @@ extern uint16_t Sen_AnalogueRawValue;
 extern int32_t currentact;
 extern int32_t currentlast; // mA
 extern int32_t RawCur;
-extern int32_t mampsecond; // Range 0 = full to settings.cap * -1 = empty
-extern volatile int32_t mampsecondTimer;
+extern int64_t mampsecond; // Range 0 = full to settings.cap * -1 = empty
+extern volatile int64_t mampsecondTimer;
 extern byte Sen_Analogue_active_Nr; // active analogue sensor: 1 = Sensor 1; 2 = Sensor 2
 extern int16_t TCAP; //Temperature corrected Capacity in Ah including settings.Pstrings!
 extern int16_t TCAP_Wh;
