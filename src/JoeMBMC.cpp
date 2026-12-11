@@ -1004,12 +1004,13 @@ void SOC_update(){
       if(settings.SOC == 0) { // check if there was an SOC value in EEPROM
         activeSerial->println("SOC was 0");
         SOC_tmp = map(bms.getAvgCellVolt(), settings.socvolt[0], settings.socvolt[2], settings.socvolt[1], settings.socvolt[3]);
+        if(SOC_tmp<0){SOC_tmp = 0;}
       } else {
         activeSerial->println("SOC was not 0");
         SOC_tmp = settings.SOC; // get SOC from EEPROM
         SOC_restored = true;
       }
-      mampsecond = (100 - SOC_tmp) * TCAP * (3600000/100);
+      mampsecond = (int64_t)(100 - SOC_tmp) * TCAP * (3600000/100);
     } else {
         SOC_tmp = round((TCAP - double(mampsecond) / 3600000) * 100 / TCAP);
     }

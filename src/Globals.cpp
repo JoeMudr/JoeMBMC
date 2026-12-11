@@ -3,7 +3,7 @@
 
 /////Version Identifier/////////
 // in format YYMMDD, e.g. 26.05.2020 -> 260520
-uint32_t firmver = 261126; 
+uint32_t firmver = 261211; 
 
 uint32_t Uptime = 0;
 
